@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Conceptual: Fundamentos de Seguridad Informática</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        .container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .zoom-controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .zoom-btn:hover {
+            background: white;
+            transform: scale(1.1);
+        }
+        
+        .title {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .title h1 {
+            color: #2c3e50;
+            font-size: 1.2em;
+            margin-bottom: 5px;
+        }
+        
+        .title p {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+        
+        .canvas {
+            position: relative;
+            width: 4000px;
+            height: 3000px;
+            transform-origin: 0 0;
+            transition: transform 0.3s ease;
+        }
+        
+        .node {
+            position: absolute;
+            padding: 15px 20px;
+            border-radius: 12px;
+            cursor: move;
+            user-select: none;
+            min-width: 120px;
+            text-align: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            border: 2px solid transparent;
+        }
+        
+        .node:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .node.active {
+            border-color: #f39c12;
+            box-shadow: 0 0 20px rgba(243, 156, 18, 0.5);
+        }
+        
+        .central {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 20px;
+            padding: 25px 30px;
+            min-width: 200px;
+        }
+        
+        .principio {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            font-weight: 600;
+        }
+        
+        .mecanismo {
+            background: linear-gradient(135deg, #27ae60, #229954);
+            color: white;
+        }
+        
+        .tipo {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: white;
+        }
+        
+        .amenaza {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+            color: white;
+        }
+        
+        .herramienta {
+            background: linear-gradient(135deg, #9b59b6, #8e44ad);
+            color: white;
+        }
+        
+        .detalle {
+            background: linear-gradient(135deg, #34495e, #2c3e50);
+            color: white;
+            font-size: 12px;
+            padding: 10px 15px;
+            max-width: 150px;
+        }
+        
+        .connection {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .line {
+            stroke: rgba(255, 255, 255, 0.6);
+            stroke-width: 2;
+            fill: none;
+            stroke-dasharray: 5,5;
+            animation: dash 20s linear infinite;
+        }
+        
+        .line.strong {
+            stroke: rgba(255, 255, 255, 0.9);
+            stroke-width: 3;
+            stroke-dasharray: none;
+        }
+        
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -200;
+            }
+        }
+        
+        .info-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .info-panel.show {
+            transform: translateY(0);
+        }
+        
+        .legend {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            font-size: 12px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 15px;
+            border-radius: 3px;
+            margin-right: 8px;
+        }
+        
+        .reset-btn {
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            z-index: 1000;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            cursor: pointer;
+            font-size: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .reset-btn:hover {
+            background: white;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="zoom-controls">
+            <button class="zoom-btn" onclick="zoomIn()">+</button>
+            <button class="zoom-btn" onclick="zoomOut()">-</button>
+        </div>
+        <button class="reset-btn" onclick="resetView()">Vista Inicial</button>
+        
+        <div class="title">
+            <h1>Fundamentos de Seguridad Informática</h1>
+            <p>Mapa Conceptual Interactivo</p>
+        </div>
+        
+        <div class="canvas" id="canvas">
+            <svg class="connection" width="4000" height="3000">
+                <!-- Conexiones principales -->
+                <line class="line strong" x1="2000" y1="500" x2="1200" y2="300" />
+                <line class="line strong" x1="2000" y1="500" x2="1400" y2="300" />
+                <line class="line strong" x1="2000" y1="500" x2="1600" y2="300" />
+                <line class="line strong" x1="2000" y1="500" x2="1800" y2="300" />
+                
+                <!-- Conexiones a mecanismos -->
+                <line class="line" x1="2000" y1="500" x2="1000" y2="700" />
+                <line class="line" x1="2000" y1="500" x2="1300" y2="700" />
+                <line class="line" x1="2000" y1="500" x2="1600" y2="700" />
+                <line class="line" x1="2000" y1="500" x2="1900" y2="700" />
+                
+                <!-- Conexiones a autenticación -->
+                <line class="line strong" x1="1300" y1="700" x2="800" y2="900" />
+                <line class="line strong" x1="1300" y1="700" x2="1100" y2="900" />
+                <line class="line strong" x1="1300" y1="700" x2="1400" y2="900" />
+                
+                <!-- Conexiones preventivos -->
+                <line class="line" x1="1000" y1="700" x2="600" y2="1100" />
+                <line class="line" x1="1000" y1="700" x2="900" y2="1100" />
+                <line class="line" x1="1000" y1="700" x2="1200" y2="1100" />
+                <line class="line" x1="1000" y1="700" x2="1500" y2="1100" />
+                
+                <!-- Conexiones a amenazas -->
+                <line class="line" x1="2000" y1="500" x2="2500" y2="300" />
+                <line class="line" x1="2500" y1="300" x2="2300" y2="500" />
+                <line class="line" x1="2500" y1="300" x2="2600" y2="500" />
+                <line class="line" x1="2500" y1="300" x2="2900" y2="500" />
+                
+                <!-- Conexiones herramientas -->
+                <line class="line" x1="1900" y1="700" x2="2200" y2="900" />
+                <line class="line" x1="1900" y1="700" x2="2500" y2="900" />
+                <line class="line" x1="1900" y1="700" x2="2800" y2="900" />
+            </svg>
+            
+            <!-- Nodo Central -->
+            <div class="node central" data-info="La Seguridad Informática es la disciplina que protege la información y los sistemas computacionales contra amenazas, garantizando la confidencialidad, integridad y disponibilidad de los datos." style="left: 1850px; top: 450px;">
+                SEGURIDAD<br>INFORMÁTICA
+            </div>
+            
+            <!-- Principios Fundamentales -->
+            <div class="node principio" data-info="Garantiza que la información solo sea accesible por personas autorizadas. Se implementa mediante cifrado, control de acceso y políticas de privacidad." style="left: 1100px; top: 250px;">
+                CONFIDENCIALIDAD
+            </div>
+            <div class="node principio" data-info="Asegura que la información no sea alterada de manera no autorizada. Se mantiene mediante checksums, firmas digitales y controles de versión." style="left: 1300px; top: 250px;">
+                INTEGRIDAD
+            </div>
+            <div class="node principio" data-info="Garantiza que los sistemas y datos estén disponibles cuando se necesiten. Se logra mediante redundancia, backups y planes de continuidad." style="left: 1500px; top: 250px;">
+                DISPONIBILIDAD
+            </div>
+            <div class="node principio" data-info="Verifica que la información y las comunicaciones provengan de fuentes legítimas. Se implementa mediante certificados digitales y firmas." style="left: 1700px; top: 250px;">
+                AUTENTICIDAD
+            </div>
+            
+            <!-- Mecanismos de Seguridad -->
+            <div class="node mecanismo" data-info="Medidas implementadas antes de que ocurra un incidente para evitar amenazas. Incluyen políticas, procedimientos y tecnologías proactivas." style="left: 900px; top: 650px;">
+                MECANISMOS<br>PREVENTIVOS
+            </div>
+            <div class="node mecanismo" data-info="Proceso de verificación de la identidad de usuarios, sistemas o dispositivos antes de permitir el acceso a recursos protegidos." style="left: 1200px; top: 650px;">
+                AUTENTICACIÓN
+            </div>
+            <div class="node mecanismo" data-info="Sistemas que monitoriean continuamente la actividad para identificar posibles amenazas o comportamientos anómalos en tiempo real." style="left: 1500px; top: 650px;">
+                MECANISMOS<br>DETECTIVOS
+            </div>
+            <div class="node mecanismo" data-info="Acciones tomadas después de que ocurre un incidente para restaurar la operación normal y minimizar el daño causado." style="left: 1800px; top: 650px;">
+                MECANISMOS<br>CORRECTIVOS
+            </div>
+            
+            <!-- Tipos de Autenticación -->
+            <div class="node tipo" data-info="Algo que el usuario conoce: contraseñas, PINs, preguntas de seguridad. Es el método más común pero también el más vulnerable." style="left: 700px; top: 850px;">
+                FACTOR<br>CONOCIMIENTO
+            </div>
+            <div class="node tipo" data-info="Algo que el usuario posee: tarjetas inteligentes, tokens, dispositivos móviles. Proporciona una capa adicional de seguridad." style="left: 1000px; top: 850px;">
+                FACTOR<br>POSESIÓN
+            </div>
+            <div class="node tipo" data-info="Algo inherente al usuario: huellas dactilares, reconocimiento facial, iris. Ofrece alta seguridad pero requiere hardware especializado." style="left: 1300px; top: 850px;">
+                FACTOR<br>BIOMÉTRICO
+            </div>
+            
+            <!-- Herramientas Preventivas -->
+            <div class="node herramienta" data-info="Software que detecta, previene y elimina malware. Debe actualizarse regularmente para mantener su efectividad contra nuevas amenazas." style="left: 500px; top: 1050px;">
+                ANTIVIRUS
+            </div>
+            <div class="node herramienta" data-info="Sistema que controla el tráfico de red basado en reglas predefinidas. Actúa como barrera entre redes internas y externas." style="left: 800px; top: 1050px;">
+                FIREWALL
+            </div>
+            <div class="node herramienta" data-info="Proceso de aplicar parches y actualizaciones para corregir vulnerabilidades conocidas en sistemas y aplicaciones." style="left: 1100px; top: 1050px;">
+                ACTUALIZACIONES<br>DE SEGURIDAD
+            </div>
+            <div class="node herramienta" data-info="Transformación de datos en un formato ilegible para proteger la confidencialidad durante el almacenamiento y transmisión." style="left: 1400px; top: 1050px;">
+                CIFRADO
+            </div>
+            
+            <!-- Amenazas Comunes -->
+            <div class="node amenaza" data-info="Categoría amplia de amenazas que incluye la ingeniería social, el phishing y otras técnicas que explotan el factor humano." style="left: 2400px; top: 250px;">
+                AMENAZAS<br>HUMANAS
+            </div>
+            <div class="node amenaza" data-info="Software malicioso diseñado para dañar, interrumpir o obtener acceso no autorizado a sistemas informáticos." style="left: 2200px; top: 450px;">
+                MALWARE
+            </div>
+            <div class="node amenaza" data-info="Técnica de engaño para obtener información confidencial haciéndose pasar por una entidad confiable en comunicaciones electrónicas." style="left: 2500px; top: 450px;">
+                PHISHING
+            </div>
+            <div class="node amenaza" data-info="Ataques que aprovechan vulnerabilidades en software o sistemas antes de que sean conocidas y parcheadas por los desarrolladores." style="left: 2800px; top: 450px;">
+                ATAQUES<br>ZERO-DAY
+            </div>
+            
+            <!-- Herramientas Detectivas y Correctivas -->
+            <div class="node herramienta" data-info="Sistemas que monitorizan eventos de seguridad en tiempo real y generan alertas sobre actividades sospechosas o maliciosas." style="left: 2100px; top: 850px;">
+                SISTEMAS DE<br>MONITOREO
+            </div>
+            <div class="node herramienta" data-info="Copias de seguridad de datos críticos que permiten la recuperación en caso de pérdida, corrupción o ataques como ransomware." style="left: 2400px; top: 850px;">
+                RESPALDOS<br>(BACKUPS)
+            </div>
+            <div class="node herramienta" data-info="Procedimientos documentados para responder a incidentes de seguridad, minimizar el impacto y restaurar las operaciones normales." style="left: 2700px; top: 850px;">
+                PLAN DE<br>RESPUESTA
+            </div>
+            
+            <!-- Detalles adicionales -->
+            <div class="node detalle" data-info="Proceso continuo de identificación, análisis y evaluación de vulnerabilidades en sistemas y aplicaciones." style="left: 600px; top: 1300px;">
+                Evaluación de<br>Vulnerabilidades
+            </div>
+            <div class="node detalle" data-info="Conjunto de reglas y procedimientos que definen cómo se deben manejar y proteger los activos de información." style="left: 900px; top: 1300px;">
+                Políticas de<br>Seguridad
+            </div>
+            <div class="node detalle" data-info="Programas educativos para crear conciencia sobre amenazas de seguridad y mejores prácticas entre los usuarios." style="left: 1200px; top: 1300px;">
+                Capacitación y<br>Concienciación
+            </div>
+            <div class="node detalle" data-info="Revisiones sistemáticas de sistemas, procedimientos y políticas para verificar el cumplimiento de estándares de seguridad." style="left: 1500px; top: 1300px;">
+                Auditorías de<br>Seguridad
+            </div>
+        </div>
+        
+        <div class="info-panel" id="infoPanel">
+            <h3>Información del Concepto</h3>
+            <p id="infoText">Haz clic en cualquier nodo para ver información detallada sobre el concepto.</p>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color central"></div>
+                <span>Concepto Central</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color principio"></div>
+                <span>Principios Fundamentales</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color mecanismo"></div>
+                <span>Mecanismos de Seguridad</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color tipo"></div>
+                <span>Tipos de Autenticación</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color amenaza"></div>
+                <span>Amenazas</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color herramienta"></div>
+                <span>Herramientas</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color detalle"></div>
+                <span>Detalles</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let scale = 0.3;
+        let translateX = -300;
+        let translateY = -100;
+        let isDragging = false;
+        let dragStart = { x: 0, y: 0 };
+        let dragOffset = { x: 0, y: 0 };
+        
+        const canvas = document.getElementById('canvas');
+        const infoPanel = document.getElementById('infoPanel');
+        const infoText = document.getElementById('infoText');
+        
+        function updateTransform() {
+            canvas.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+        }
+        
+        function zoomIn() {
+            scale = Math.min(scale * 1.2, 2);
+            updateTransform();
+        }
+        
+        function zoomOut() {
+            scale = Math.max(scale / 1.2, 0.1);
+            updateTransform();
+        }
+        
+        function resetView() {
+            scale = 0.3;
+            translateX = -300;
+            translateY = -100;
+            updateTransform();
+        }
+        
+        // Arrastrar el canvas
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            dragStart.x = e.clientX - translateX;
+            dragStart.y = e.clientY - translateY;
+            canvas.style.cursor = 'grabbing';
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                translateX = e.clientX - dragStart.x;
+                translateY = e.clientY - dragStart.y;
+                updateTransform();
+            }
+        });
+        
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            canvas.style.cursor = 'grab';
+        });
+        
+        // Zoom con rueda del mouse
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (e.deltaY < 0) {
+                zoomIn();
+            } else {
+                zoomOut();
+            }
+        });
+        
+        // Información de nodos
+        document.querySelectorAll('.node').forEach(node => {
+            node.addEventListener('click', (e) => {
+                e.stopPropagation();
+                
+                // Remover clase active de todos los nodos
+                document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+                
+                // Agregar clase active al nodo clickeado
+                node.classList.add('active');
+                
+                // Mostrar información
+                const info = node.getAttribute('data-info');
+                infoText.textContent = info;
+                infoPanel.classList.add('show');
+                
+                setTimeout(() => {
+                    infoPanel.classList.remove('show');
+                    node.classList.remove('active');
+                }, 5000);
+            });
+            
+            // Efectos de hover mejorados
+            node.addEventListener('mouseenter', () => {
+                node.style.transform = 'scale(1.1)';
+                node.style.zIndex = '1000';
+            });
+            
+            node.addEventListener('mouseleave', () => {
+                if (!node.classList.contains('active')) {
+                    node.style.transform = 'scale(1)';
+                    node.style.zIndex = '';
+                }
+            });
+        });
+        
+        // Ocultar panel de información al hacer clic fuera
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.node')) {
+                infoPanel.classList.remove('show');
+                document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+            }
+        });
+        
+        // Inicializar vista
+        updateTransform();
+        canvas.style.cursor = 'grab';
+        
+        // Animación inicial
+        setTimeout(() => {
+            document.querySelectorAll('.node').forEach((node, index) => {
+                node.style.animation = `fadeInUp 0.6s ease ${index * 0.1}s both`;
+            });
+        }, 100);
+        
+        // Estilos para animación inicial
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fadeInUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(30px) scale(0.8);
+                }
+                to {
+                    opacity: 1;
+                    transform: translateY(0) scale(1);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
